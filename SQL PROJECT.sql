@@ -1,0 +1,176 @@
+-- project work
+USE ecommerce;
+
+
+-- 1
+-- Total Sales by Employee: 
+-- Write a query to calculate the total sales (in dollars) made by each employee, considering the quantity and unit price of products sold.
+SELECT
+	 employees.FIRSTNAME,
+    employees.LASTNAME,
+    SUM(ORDERDETAILS.QUANTITY * ORDERDETAILS.UNITPRICE) AS TOTAL_SALES
+FROM ORDERDETAILS
+LEFT JOIN ORDERS ON ORDERDETAILS.ORDERID=ORDERS.ORDERID
+left JOIN EMPLOYEES ON ORDERS.EMPLOYEEID=EMPLOYEES.EMPLOYEEID
+GROUP BY employees.FIRSTNAME,employees.LASTNAME
+ORDER BY TOTAL_SALES;
+
+-- 2--
+-- Top 5 Customers by Sales:
+-- Identify the top 5 customers who have generated the most revenue. Show the customer’s name and the total amount they’ve spent
+
+SELECT CUSTOMERS.CUSTOMERNAME,
+SUM(ORDERDETAILS.QUANTITY*ORDERDETAILS.UNITPRICE) AS TOTAL_AMOUNT
+FROM ORDERDETAILS
+LEFT JOIN ORDERS ON ORDERDETAILS.ORDERID=ORDERS.ORDERID
+LEFT JOIN CUSTOMERS ON ORDERS.CUSTOMERID=CUSTOMERS.CUSTOMERID
+GROUP BY CUSTOMERS.CUSTOMERNAME
+order by TOTAL_AMOUNT DESC
+LIMIT 5;
+
+-- 3--
+-- Monthly Sales Trend:
+-- Write a query to display the total sales amount for each month in the year 1997.
+SELECT year(ORDERDATE),month(ORDERDATE),
+SUM(ORDERDETAILS.QUANTITY * ORDERDETAILS.UNITPRICE) AS TOTAL_SALES
+FROM ORDERS
+left join orderdetails
+on ORDERS.orderid = orderdetails.orderid
+where year(orderdate) = 1997
+group by  year(ORDERDATE),month(ORDERDATE);
+
+-- 4--
+-- Order Fulfillment Time:
+-- Calculate the average time (in days) taken to fulfill an order (from `OrderDate` to `ShippedDate`) for each employee.
+SELECT employees.EMPLOYEEID,employees.FIRSTNAME,employees.LASTNAME,
+AVG(DATEDIFF(ORDERS.SHIPPERID,ORDERS.ORDERDATE)) AS AVGFULFILLMENTTIME
+FROM employees
+JOIN ORDERS ON employees.EMPLOYEEID = ORDERS.EMPLOYEEID
+WHERE ORDERS.SHIPPERID IS NOT NULL
+ group by employees.EMPLOYEEID,employees.FIRSTNAME,employees.LASTNAME;
+
+
+-- 5--
+-- Products by Category with No Sales:
+-- List the products in each category that have not been sold at all. 
+SELECT CATEGORIES.CATEGORYNAME,PRODUCTS.PRODUCTNAME
+FROM CATEGORIES
+INNER JOIN PRODUCTS
+ON CATEGORIES.CATEGORYID = PRODUCTS.CATEGORYID
+LEFT JOIN ORDERDETAILS
+ON PRODUCTS.PRODUCTID = ORDERDETAILS.PRODUCTID
+WHERE ORDERDETAILS.PRODUCTID IS NULL
+ORDER BY CATEGORIES.CATEGORYNAME,PRODUCTS.PRODUCTNAME;
+
+-- 6--
+-- Customers with Multiple Orders on the Same Date:
+-- Write a query to find customers who have placed more than one order on the same date.
+select customerid,
+date(orderdate),
+count(*)
+from orders
+group by customerid,date(orderdate)
+having count(*)>1;
+
+-- 7--
+-- Average Discount per Product:
+-- Calculate the average discount given per product across all orders.
+SELECT PRODUCTID,
+AVG(QUANTITY*UNITPRICE*DISCOUNT) AS AVG_DISCOUNT
+FROM ORDERDETAILS
+GROUP BY PRODUCTID;
+
+-- 8 --
+-- Products Ordered by Each Customer:
+-- For each customer, list the products they have ordered along with the total quantity of each product ordered.
+SELECT CUSTOMERS.CUSTOMERID,ORDERDETAILS.PRODUCTID,
+SUM(ORDERDETAILS.QUANTITY) AS TOTAL_QUANTITY
+FROM ORDERDETAILS
+LEFT JOIN ORDERS ON ORDERDETAILS.ORDERID=ORDERS.ORDERID
+LEFT JOIN CUSTOMERS ON ORDERS.CUSTOMERID=CUSTOMERS.CUSTOMERID
+GROUP BY CUSTOMERS.CUSTOMERID,ORDERDETAILS.PRODUCTID;
+
+-- 9--
+-- Employee Sales Ranking:
+-- Rank employees based on their total sales. Show the employeename, total sales, and their rank.
+SELECT concat_ws(" ", FIRSTNAME,LASTNAME) AS NAME,
+SUM(ORDERDETAILS.QUANTITY * ORDERDETAILS.UNITPRICE) AS TOTAL_SALES,
+rank() OVER (order by SUM(ORDERDETAILS.QUANTITY * ORDERDETAILS.UNITPRICE)DESC) AS SALESRANK
+FROM ORDERDETAILS
+LEFT JOIN ORDERS ON ORDERDETAILS.ORDERID=ORDERS.ORDERID
+left JOIN EMPLOYEES ON ORDERS.EMPLOYEEID=EMPLOYEES.EMPLOYEEID
+GROUP BY NAME;
+-- 10--
+-- Sales by Country and Category:
+-- Write a query to display the total sales amount for each product category, grouped by country.
+SELECT CATEGORIES.CATEGORYNAME,CUSTOMERS.COUNTRY,
+SUM(ORDERDETAILS.QUANTITY * ORDERDETAILS.UNITPRICE) AS TOTAL_SALES
+FROM CUSTOMERS
+INNER JOIN ORDERS ON CUSTOMERS.CUSTOMERID=ORDERS.CUSTOMERID
+ INNER JOIN ORDERDETAILS ON ORDERS.ORDERID=ORDERDETAILS.ORDERID
+INNER JOIN PRODUCTS ON ORDERDETAILS.PRODUCTID=PRODUCTS.PRODUCTID
+INNER JOIN CATEGORIES ON PRODUCTS.CATEGORYID=CATEGORIES.CATEGORYID
+group by CATEGORIES.CATEGORYNAME,CUSTOMERS.COUNTRY;
+
+-- 11--
+-- Year-over-Year Sales Growth:
+-- Calculate the percentage growth in sales from one year to the next for each product
+
+SELECT PRODUCTS.PRODUCTNAME,YEAR(ORDERS.ORDERDATE)AS ORDERYEAR,SUM(ORDERDETAILS.QUANTITY * ORDERDETAILS.UNITPRICE) AS TOTALSALES,
+LAG(SUM(ORDERDETAILS.QUANTITY * ORDERDETAILS.UNITPRICE)) OVER (partition by PRODUCTS.PRODUCTNAME
+ORDER BY YEAR (ORDERS.ORDERDATE)) AS PREVIOUSYEARSALES,
+((SUM(ORDERDETAILS.QUANTITY * ORDERDETAILS.UNITPRICE) -LAG(SUM(ORDERDETAILS.QUANTITY * ORDERDETAILS.UNITPRICE))
+OVER (partition by PRODUCTS.PRODUCTNAME ORDER BY year(ORDERS.ORDERDATE))) / LAG(SUM(ORDERDETAILS.QUANTITY * ORDERDETAILS.UNITPRICE))
+OVER (partition by PRODUCTS.PRODUCTNAME ORDER BY YEAR (ORDERS.ORDERDATE))) * 100 AS SALESGROWTHPERCENTAGE
+FROM ORDERS 
+JOIN ORDERDETAILS ORDERDETAILS ON ORDERS.ORDERID = ORDERDETAILS.ORDERID
+JOIN PRODUCTS  ON ORDERDETAILS.PRODUCTID = PRODUCTS.PRODUCTID
+GROUP BY PRODUCTS.PRODUCTNAME,YEAR(ORDERS.ORDERDATE);
+-- 12--
+-- Order Quantity Percentile:
+-- Calculate the percentile rank of each order based on the total quantity of products in the order. 
+SELECT ORDERID,
+ TOTAL_QUANTITY,
+PERCENT_RANK() OVER (ORDER BY total_quantity) AS quantity_percentile
+FROM(SELECT ORDERID,SUM(QUANTITY) AS TOTAL_QUANTITY
+FROM ORDERDETAILS
+GROUP BY ORDERID
+) AS ODRER_TABLE;
+
+-- 13--
+-- Products Never Reordered:
+-- Identify products that have been sold but have never been reordered (ordered only once).
+SELECT products.productid, products.productname
+FROM products
+join orderdetails on products.productid = orderdetails.PRODUCTID
+group by products.productid, products.productname
+HAVING COUNT(orderdetails.orderid) = 1;
+
+-- 14--
+-- Most Valuable Product by Revenue:
+-- Write a query to find the product that has generated the most revenue in each category.
+SELECT PRODUCTS.PRODUCTNAME,CATEGORIES.CATEGORYNAME,PRODUCTS.PRODUCTID,
+SUM(ORDERDETAILS.QUANTITY * ORDERDETAILS.UNITPRICE) AS TOTAL_REVENUE
+FROM CATEGORIES
+LEFT JOIN PRODUCTS
+ON CATEGORIES.CATEGORYID=PRODUCTS.CATEGORYID
+LEFT JOIN ORDERDETAILS
+ON PRODUCTS.PRODUCTID=ORDERDETAILS.PRODUCTID
+GROUP BY PRODUCTS.PRODUCTNAME,CATEGORIES.CATEGORYNAME,PRODUCTS.PRODUCTID
+order by  total_revenue DESC;
+
+-- 15---
+-- Complex Order Details:
+-- Identify orders where the total price of all items exceeds $100 and contains at least one product with a discount of 5% or more.
+SELECT ORDERS.ORDERID,SUM(ORDERDETAILS.QUANTITY * ORDERDETAILS.UNITPRICE) AS TOTALORDERPRICE,
+MAX(ORDERDETAILS.DISCOUNT) AS MAXDISCOUNT
+FROM ORDERS 
+JOIN ORDERDETAILS ON ORDERS.ORDERID = ORDERS.ORDERID
+GROUP BY ORDERS.ORDERID
+HAVING SUM(ORDERDETAILS.QUANTITY * ORDERDETAILS.UNITPRICE) > 100 AND max(ORDERDETAILS.DISCOUNT)>= 0.05;
+
+
+
+
+
+
